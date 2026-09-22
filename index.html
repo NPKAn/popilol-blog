@@ -222,6 +222,12 @@
       border: 1px solid #eaeaea;
       box-shadow: 0 2px 16px rgba(0,0,0,0.04);
     }
+    .reader-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
     .back-btn {
       background: none;
       border: none;
@@ -229,12 +235,24 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      margin-bottom: 20px;
       display: inline-flex;
       align-items: center;
       gap: 4px;
     }
     .back-btn:hover { text-decoration: underline; }
+    .share-btn {
+      background: #f1f5f9;
+      border: 1px solid #e2e8f0;
+      color: #333;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .share-btn:hover { background: #e2e8f0; }
+
     .art-title {
       font-size: 30px;
       line-height: 1.35;
@@ -275,13 +293,17 @@
       color: #222;
     }
     .markdown-content p { margin-bottom: 18px; }
-    .markdown-content img {
-      max-width: 100%;
-      height: auto;
-      border-radius: 8px;
-      margin: 20px auto;
-      display: block;
+    .markdown-content table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
     }
+    .markdown-content th, .markdown-content td {
+      border: 1px solid #ddd;
+      padding: 8px 12px;
+      text-align: left;
+    }
+    .markdown-content th { background: #f8f9fa; }
     .markdown-content blockquote {
       border-left: 4px solid #2563eb;
       background: #f8fafc;
@@ -433,7 +455,10 @@
 
     <!-- 3. Đọc chi tiết bài viết & Bình luận -->
     <article id="viewArticle" class="article-reader" style="display: none;">
-      <button class="back-btn" onclick="backFromArticle()">← Quay lại</button>
+      <div class="reader-top-bar">
+        <button class="back-btn" onclick="backFromArticle()">← Quay lại</button>
+        <button class="share-btn" onclick="copyCurrentArticleLink()">🔗 Sao chép link bài viết</button>
+      </div>
       <h1 class="art-title" id="artTitle"></h1>
       <div class="art-meta" id="artMeta"></div>
       <img class="art-cover" id="artCover" src="" alt="Cover">
@@ -481,6 +506,22 @@
     let previousView = 'home';
     let currentPostId = null;
     let isLoaded = false;
+
+    // Cấu hình Markdown: Xuống dòng tự nhiên và tự hiển thị chú thích ảnh
+    const renderer = new marked.Renderer();
+    renderer.image = function(href, title, text) {
+      const src = typeof href === 'object' ? href.href : href;
+      const alt = typeof href === 'object' ? href.text : text;
+      
+      if (!alt) return `<img src="${src}" alt="Ảnh" style="max-width:100%; border-radius:8px; display:block; margin:20px auto;">`;
+      return `
+        <figure style="text-align: center; margin: 24px 0;">
+          <img src="${src}" alt="${alt}" style="max-width: 100%; border-radius: 8px; display: block; margin: 0 auto;">
+          <figcaption style="font-size: 13.5px; color: #666; font-style: italic; margin-top: 8px;">${alt}</figcaption>
+        </figure>
+      `;
+    };
+    marked.setOptions({ breaks: true, renderer: renderer });
 
     function initDataFetch() {
       const script = document.createElement('script');
@@ -530,6 +571,9 @@
         renderHomeFeed();
         statusBar.style.display = 'none';
 
+        // Tự động kiểm tra URL xem có mở trực tiếp vào bài viết nào không (#post-id)
+        handleUrlHash();
+
       } catch (err) {
         console.error("Lỗi xử lý:", err);
         handleOfflineFallback();
@@ -548,6 +592,7 @@
         statusBar.style.background = '#fef3c7';
         statusBar.style.border = '1px solid #fde68a';
         statusBar.innerHTML = '⚡ <strong>Chế độ offline:</strong> Mất kết nối internet, đang hiển thị bản lưu gần nhất.';
+        handleUrlHash();
       } else {
         statusBar.style.display = 'block';
         statusBar.style.color = '#b91c1c';
@@ -556,6 +601,35 @@
         statusBar.innerHTML = '⚠️ Chưa thể lấy dữ liệu từ Google Sheets.';
       }
     }
+
+    // Điều hướng theo URL hash
+    function handleUrlHash() {
+      const hash = window.location.hash;
+      if (!hash) return;
+
+      if (hash.startsWith('#post-')) {
+        const id = hash.replace('#post-', '');
+        openArticleReader(id, false);
+      } else if (hash === '#albums') {
+        navigateTo('albums', false);
+      } else if (hash === '#about') {
+        navigateTo('about', false);
+      }
+    }
+
+    // Lắng nghe nút Back/Forward của trình duyệt
+    window.addEventListener('popstate', () => {
+      const hash = window.location.hash;
+      if (hash.startsWith('#post-')) {
+        openArticleReader(hash.replace('#post-', ''), false);
+      } else if (hash === '#albums') {
+        navigateTo('albums', false);
+      } else if (hash === '#about') {
+        navigateTo('about', false);
+      } else {
+        navigateTo('home', false);
+      }
+    });
 
     function createCardElement(p) {
       const card = document.createElement('div');
@@ -571,7 +645,7 @@
           <div class="card-meta">📅 ${p.date || 'Mới đây'} • 💬 ${p.comments.length} phản hồi</div>
         </div>
       `;
-      card.onclick = () => openArticleReader(p.id);
+      card.onclick = () => openArticleReader(p.id, true);
       return card;
     }
 
@@ -620,11 +694,15 @@
       document.getElementById('albumPostsContainer').style.display = 'none';
     }
 
-    function openArticleReader(id) {
-      const post = allPosts.find(p => p.id === id);
+    function openArticleReader(id, updateHistory = true) {
+      const post = allPosts.find(p => String(p.id) === String(id));
       if (!post) return;
 
       currentPostId = id;
+      if (updateHistory) {
+        window.history.pushState(null, '', `#post-${id}`);
+      }
+
       document.getElementById('artTitle').innerText = post.title;
       document.getElementById('artMeta').innerText = `Chủ đề: ${post.category} • Ngày đăng: ${post.date}`;
       
@@ -640,6 +718,16 @@
       document.getElementById('heroBanner').style.display = 'none';
       document.getElementById('viewArticle').style.display = 'block';
       window.scrollTo(0, 0);
+    }
+
+    // Sao chép liên kết bài viết
+    function copyCurrentArticleLink() {
+      const currentUrl = window.location.href;
+      navigator.clipboard.writeText(currentUrl).then(() => {
+        alert("Đã sao chép liên kết bài viết! Mày có thể gửi link này cho mọi người.");
+      }).catch(() => {
+        prompt("Copy liên kết bài viết tại đây:", currentUrl);
+      });
     }
 
     function renderComments(comments) {
@@ -659,7 +747,6 @@
       });
     }
 
-    // Gửi bình luận về Google Sheet qua Apps Script
     async function submitComment() {
       const nameInput = document.getElementById('commenterName');
       const textInput = document.getElementById('commenterText');
@@ -690,8 +777,7 @@
           })
         });
 
-        // Cập nhật giao diện ngay
-        const post = allPosts.find(p => p.id === currentPostId);
+        const post = allPosts.find(p => String(p.id) === String(currentPostId));
         if (post) {
           post.comments.push(newCommentString);
           renderComments(post.comments);
@@ -714,16 +800,18 @@
       navigateTo(previousView);
     }
 
-    function navigateTo(viewName) {
+    function navigateTo(viewName, updateHistory = true) {
       hideAllViews();
       document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
 
       if (viewName === 'home') {
+        if (updateHistory) window.history.pushState(null, '', window.location.pathname);
         document.getElementById('heroBanner').style.display = 'flex';
         document.getElementById('viewHome').style.display = 'block';
         document.getElementById('navHome').classList.add('active');
         previousView = 'home';
       } else if (viewName === 'albums') {
+        if (updateHistory) window.history.pushState(null, '', '#albums');
         document.getElementById('heroBanner').style.display = 'none';
         document.getElementById('viewAlbums').style.display = 'block';
         backToAlbumsList();
@@ -731,6 +819,7 @@
         document.getElementById('navAlbums').classList.add('active');
         previousView = 'albums';
       } else if (viewName === 'about') {
+        if (updateHistory) window.history.pushState(null, '', '#about');
         document.getElementById('heroBanner').style.display = 'none';
         document.getElementById('viewAbout').style.display = 'block';
         document.getElementById('navAbout').classList.add('active');
