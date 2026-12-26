@@ -2243,8 +2243,15 @@
        ===================================================================== */
     const SPREADSHEET_ID = '1axqW_E0Oq5izyfs5DxtiUdRNDckgQfOksEbshS6JsAE';
 
+ const CSV_URLS = {
+      Blog: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSUzioK1X4zPKmWXdcBPkuYsx-SOkXtINcvkjCW6Gw2GfccYeA7fMKvGPfW3li-htLt58j9UCfs7gle/pub?gid=0&single=true&output=csv',
+      Profile: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSUzioK1X4zPKmWXdcBPkuYsx-SOkXtINcvkjCW6Gw2GfccYeA7fMKvGPfW3li-htLt58j9UCfs7gle/pub?gid=509357806&single=true&output=csv',
+      Portfolio: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSUzioK1X4zPKmWXdcBPkuYsx-SOkXtINcvkjCW6Gw2GfccYeA7fMKvGPfW3li-htLt58j9UCfs7gle/pub?gid=113351079&single=true&output=csv',
+      Projects: 'https://docs.google.com/spreadsheets/d/e/2PACX-1vSUzioK1X4zPKmWXdcBPkuYsx-SOkXtINcvkjCW6Gw2GfccYeA7fMKvGPfW3li-htLt58j9UCfs7gle/pub?gid=2033837113&single=true&output=csv'
+    };
+
     function sheetCsvUrl(tabName) {
-      return `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabName)}`;
+      return CSV_URLS[tabName];
     }
 
     const SITE_CONFIG = {
